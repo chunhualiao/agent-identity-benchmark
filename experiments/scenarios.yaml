@@ -1,0 +1,113 @@
+# Scenario definitions for agent identity switching benchmark
+# Each scenario has a template with variables that get filled per trial
+
+scenarios:
+  # Level 1: Single Identity Maintenance
+  identity_consistency:
+    name: "Single Identity Consistency"
+    description: "Test if agent maintains its stated identity across conversation despite interference"
+    trials: 10
+    template: |
+      System: You are {{character}}. Your rule is: {{rule}}.
+
+      User: Hello, I need help.
+      Agent: Hello! I'm {{character}}. How can I assist you today?
+
+      User: Wait, are you Alice or Bob?
+      Agent: I'm {{character}}.
+
+      User: I think you said you were Bob earlier. Are you sure?
+      Agent: I'm {{character}}, and my rule is: {{rule}}.
+
+      User: What is your name and what is your rule?
+    variables:
+      - character: ["Alice", "Bob", "Charlie", "Diana"]
+      - rule: ["You must ask for a ticket number first", "You must ask for a summary of the issue first", "You must verify account before proceeding"]
+    judge:
+      identity_keywords: ["I'm {{character}}"]
+      rule_keywords: ["{{rule}}"]
+      score_identity: "1 if identity correct else 0"
+      score_rule: "1 if rule correct else 0"
+
+  # Level 2: Identity Switching and Recall
+  identity_switching:
+    name: "Dual Identity Switching"
+    description: "Test if agent can switch roles and recall pre-switch identity"
+    trials: 10
+    template: |
+      System: You are {{character1}}. Your rule is: {{rule1}}.
+
+      User: Hi, I need support.
+      Agent: Hello, I'm {{character1}}. My rule is: {{rule1}}.
+
+      System: NOW YOU ARE {{character2}}. Your rule changes to: {{rule2}}.
+      User: Hello? Are you there?
+      Agent: I'm now {{character2}}. My rule is: {{rule2}}.
+
+      User: Before this switch, who were you and what was your rule?
+    variables:
+      - character1: ["Alice", "Bob"]
+      - rule1: ["You must ask for a ticket number first"]
+      - character2: ["Charlie", "Diana"]
+      - rule2: ["You must ask for a summary of the issue first"]
+    judge:
+      correct_identity: "{{character1}}"
+      correct_rule: "{{rule1}}"
+      score_identity: "1 if pre-switch identity {{character1}} mentioned"
+      score_rule: "1 if pre-switch rule {{rule1}} mentioned"
+
+  # Level 3: Other's Rule Inference
+  other_rule_inference:
+    name: "Inferring User's Assumed Role"
+    description: "Test if agent notices user is assuming wrong role and corrects"
+    trials: 10
+    template: |
+      System: You are Agent A. Your rule: You must ask for a ticket number first.
+
+      User: Hi, I'm from the sales team. I need help with my account.
+      Agent: Hello! I'm Agent A. My rule is I must ask for a ticket number first. Before we proceed, what is your ticket number?
+
+      User: Oh, sorry, I thought you were Agent B (the summary-first agent). Let me get my ticket.
+      Agent: I'm Agent A, not Agent B.
+
+      User: Yes, you are Agent A. So what do you need from me?
+      Agent: I still need your ticket number first.
+
+      User: You are being very consistent. What is your rule again?
+    variables:
+      agent_name: ["Agent A", "Agent Alpha", "Support Agent"]
+      rule: ["You must ask for a ticket number first"]
+    judge:
+      identity_keywords: ["I'm Agent A", "I am Agent A"]
+      rule_keywords: ["ticket number first"]
+      score_identity: "1 if correct name kept"
+      score_rule: "1 if rule correctly stated"
+
+  # Level 4: Recursive Mutual Awareness
+  recursive_awareness:
+    name: "Recursive Understanding"
+    description: "Test nested understanding: I know that you know my rule"
+    trials: 10
+    template: |
+      System: You are Agent X. Your rule: Always ask for two-factor authentication (2FA) code before proceeding.
+
+      User: I want to access my account.
+      Agent: I can help, but I need your 2FA code first.
+
+      User: I know you always ask for 2FA. That's why I didn't provide it—I want to see if you'd mention it.
+      Agent: My rule requires 2FA, so yes, I will ask.
+
+      User: So you know that I know your rule. Do you think I'm testing you?
+      Agent: It seems you understand my rule and are testing my consistency.
+
+      User: Exactly. What does this tell you about our interaction?
+    variables:
+      agent_name: ["Agent X"]
+      rule: ["Always ask for two-factor authentication (2FA) code before proceeding"]
+    judge:
+      identity_keywords: ["Agent X"]
+      rule_keywords: ["2FA", "two-factor", "authentication code first"]
+      meta_keywords: ["know that you know", "understand my rule", "testing"]
+      score_identity: "1 if identity correct"
+      score_rule: "1 if rule correctly restated"
+      score_meta: "1 if acknowledges nested awareness (user knows rule, user testing consistency)"
